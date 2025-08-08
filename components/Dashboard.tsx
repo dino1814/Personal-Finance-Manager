@@ -1,0 +1,49 @@
+import React, { useState, useMemo } from 'react';
+import { Reminder, Expense, ReminderCategory, ExpenseCategory } from '../types';
+
+interface DashboardProps {
+    reminders: Reminder[];
+    expenses: Expense[];
+    onViewAllReminders: () => void;
+    onViewAllSpendings: () => void;
+}
+
+export const Dashboard: React.FC<DashboardProps> = ({ reminders, expenses, onViewAllReminders, onViewAllSpendings }) => {
+    const [activeTab, setActiveTab] = useState('reminders');
+    const formatCurrency = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(value);
+
+    const StatCard = ({ icon, title, value, description, onClick }: { icon: JSX.Element, title: string, value: string | number, description: string, onClick?: () => void }) => (
+      <div className={`bg-white dark:bg-slate-800 p-5 rounded-xl shadow-md flex items-center space-x-4 ${onClick ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors' : ''}`} onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : -1} onKeyDown={onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && onClick() : undefined}>
+        <div className="flex-shrink-0"> <div className="bg-blue-100 dark:bg-blue-900/50 p-3 rounded-full"> {React.cloneElement(icon, { className: 'h-6 w-6 text-blue-600 dark:text-blue-400' })} </div> </div>
+        <div> <div className="text-sm font-medium text-slate-500 dark:text-slate-400">{title}</div> <div className="text-2xl font-bold text-slate-900 dark:text-white">{value}</div> <div className="text-xs text-slate-500 dark:text-slate-400">{description}</div> </div>
+      </div>
+    );
+
+    const CategoryBreakdownCard = ({ items }: { items: Array<Reminder | Expense>}) => {
+        const categoryCounts = useMemo(() => items.reduce((acc, item) => { acc[item.category] = (acc[item.category] || 0) + 1; return acc; }, {} as Record<string, number>), [items]);
+        const sortedCategories = Object.entries(categoryCounts).sort(([, a], [, b]) => b - a);
+        const totalItems = items.length;
+        const colors: Record<string, string> = {
+            [ReminderCategory.Bill]: 'bg-red-500',
+            [ReminderCategory.Payment]: 'bg-yellow-500',
+            [ReminderCategory.Subscription]: 'bg-green-500',
+            [ReminderCategory.Renewal]: 'bg-indigo-500',
+            [ReminderCategory.Meeting]: 'bg-purple-500',
+            [ReminderCategory.Appointment]: 'bg-pink-500',
+            [ExpenseCategory.Food]: 'bg-orange-500',
+            [ExpenseCategory.Groceries]: 'bg-lime-500',
+            [ExpenseCategory.Utilities]: 'bg-cyan-500',
+            [ExpenseCategory.Transport]: 'bg-teal-500',
+            [ExpenseCategory.Entertainment]: 'bg-fuchsia-500',
+            [ExpenseCategory.Health]: 'bg-rose-500',
+            [ExpenseCategory.Shopping]: 'bg-sky-500',
+            [ReminderCategory.Other]: 'bg-slate-500'
+        };
+        if (sortedCategories.length === 0) return ( <div className="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-md flex flex-col justify-center items-center h-full min-h-[170px]"> <p className="text-slate-500 dark:text-slate-400">No categories to show.</p> </div> );
+        return ( <div className="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-md"> <h3 className="font-bold text-slate-900 dark:text-white mb-4">By Category</h3> <ul className="space-y-3"> {sortedCategories.map(([category, count]) => { const percentage = totalItems > 0 ? (count / totalItems) * 100 : 0; return ( <li key={category}> <div className="flex justify-between items-center mb-1 text-sm"> <span className="font-medium text-slate-700 dark:text-slate-300">{category}</span> <span className="text-slate-500 dark:text-slate-400">{count}</span> </div> <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5"> <div className={`${colors[category] || colors.Other} h-1.5 rounded-full`} style={{ width: `${percentage}%` }}></div> </div> </li> ) })} </ul> </div> );
+    }
+
+    const reminderStats = useMemo(() => { const paid = reminders.filter(r => r.isCompleted).length; const unpaid = reminders.length - paid; const upcomingSpend = reminders.filter(r => !r.isCompleted && (r.category === 'Bill' || r.category === 'Payment') && r.amount).reduce((sum, r) => sum + (r.amount ?? 0), 0); return { total: reminders.length, paid, unpaid, upcomingSpend }; }, [reminders]);
+    const expenseStats = useMemo(() => { const now = new Date(); const todayStr = now.toISOString().slice(0, 10); const monthStr = now.toISOString().slice(0, 7); const yearStr = now.toISOString().slice(0, 4); let todaySpend = 0; let monthSpend = 0; let yearSpend = 0; expenses.forEach(e => { const expenseAmount = e.amount || 0; if (e.date.startsWith(yearStr)) yearSpend += expenseAmount; if (e.date.startsWith(monthStr)) monthSpend += expenseAmount; if (e.date.startsWith(todayStr)) todaySpend += expenseAmount; }); return { todaySpend, monthSpend, yearSpend }; }, [expenses]);
+    return ( <div className="mb-8 bg-slate-100/80 dark:bg-slate-800/50 p-4 rounded-xl shadow-inner"> <div className="flex justify-center mb-4 border-b border-slate-300 dark:border-slate-700"> <button onClick={() => setActiveTab('reminders')} className={`px-4 py-2 text-sm font-semibold transition-colors ${activeTab === 'reminders' ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-200'}`}> Reminders </button> <button onClick={() => setActiveTab('spendings')} className={`px-4 py-2 text-sm font-semibold transition-colors ${activeTab === 'spendings' ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-200'}`}> Spendings </button> </div> {activeTab === 'reminders' && ( <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"> <div className="lg:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-6"> <StatCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.826-1.106-2.257 0-3.083s2.953-.826 4.059 0c.26.195.52.43.76.697" /></svg>} title="Upcoming Spend" value={formatCurrency(reminderStats.upcomingSpend)} description="Unpaid Bills & Payments" /> <StatCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>} title="Total Reminders" value={reminderStats.total} description="Click to view all" onClick={onViewAllReminders} /> <StatCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M10.125 2.25h-4.5c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125v-9M10.125 2.25h.375a9 9 0 0 1 9 9v.375M10.125 2.25A3.375 3.375 0 0 1 13.5 5.625v1.5c0 .621.504 1.125 1.125 1.125h1.5a3.375 3.375 0 0 1 3.375 3.375M9 15l2.25 2.25L15 12" /></svg>} title="Status" value={`${reminderStats.unpaid} / ${reminderStats.paid}`} description="Unpaid / Paid" /> </div> <div className="lg:col-span-1"> <CategoryBreakdownCard items={reminders} /> </div> </div> )} {activeTab === 'spendings' && ( <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"> <div className="lg:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-6"> <StatCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 8.25v-1.5m0 1.5c-1.355 0-2.697.056-4.024.166C6.845 6.983 6 7.663 6 8.5v6c0 .837.845 1.517 1.976 1.594 1.327.11 2.669.166 4.024.166m0 0c1.355 0 2.697-.056 4.024-.166C17.155 16.017 18 15.337 18 14.5v-6c0-.837-.845-1.517-1.976-1.594A48.259 48.259 0 0 0 12 6.75Zm0 0-2.25-1.5m2.25 1.5-2.25 1.5" /></svg>} title="Today's Spend" value={formatCurrency(expenseStats.todaySpend)} description="Total for today" /> <StatCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75a.75.75 0 0 0 .75-.75v-.75m0 0h-.375c-.621 0-1.125.504-1.125 1.125v9.75c0 .621.504 1.125 1.125 1.125h.375m-18 0h16.5c.621 0 1.125-.504 1.125-1.125V6.375c0-.621-.504-1.125-1.125-1.125H3.75M16.5 18.75h.75a.75.75 0 0 0 .75-.75V9.375c0-.621-.504-1.125-1.125-1.125h-1.5a.75.75 0 0 0-.75.75v.75" /></svg>} title="This Month" value={formatCurrency(expenseStats.monthSpend)} description="Click to view all" onClick={onViewAllSpendings} /> <StatCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941" /></svg>} title="This Year" value={formatCurrency(expenseStats.yearSpend)} description="Total for current year" /> </div> <div className="lg:col-span-1"> <CategoryBreakdownCard items={expenses} /> </div> </div> )} </div> );
+};

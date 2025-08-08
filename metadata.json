@@ -1,0 +1,5 @@
+{
+  "name": "Sowdin Finance Manager",
+  "description": "A personal finance manager to track your bills, expenses, and reminders. Use natural language to create reminders with the power of Gemini, or add them manually.",
+  "requestFramePermissions": []
+}
